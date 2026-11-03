@@ -4,7 +4,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from tests.golden_set import build_report
+from tests.golden_set import _metrics, build_report
 
 
 def test_governor_golden_set() -> None:
@@ -20,7 +20,27 @@ def test_governor_golden_set() -> None:
     assert report["combined"]["recall"] == 1.0
     assert report["combined"]["f1"] == 1.0
     assert report["combined"]["fails"] == []
+    assert {case["block"] for case in report["noise"]["cases"]} == {"noise"}
+    assert {case["block"] for case in report["loop"]["cases"]} == {"loop"}
+    assert {case["block"] for case in report["citation"]["cases"]} == {"citation"}
+    assert {case["block"] for case in report["combined"]["cases"]} == {"combined"}
 
     report_path = Path(__file__).resolve().parents[1] / "report.json"
     report_path.write_text(json.dumps(report, indent=2) + "\n")
     assert report_path.exists()
+
+
+def test_error_rates_use_class_totals() -> None:
+    result = _metrics(
+        [
+            {"name": "fp", "expected": False, "actual": True},
+            {"name": "tn", "expected": False, "actual": False},
+            {"name": "tn-2", "expected": False, "actual": False},
+            {"name": "tn-3", "expected": False, "actual": False},
+            {"name": "fn", "expected": True, "actual": False},
+            {"name": "tp", "expected": True, "actual": True},
+        ]
+    )
+
+    assert result["false_positive_rate"] == 0.25
+    assert result["false_negative_rate"] == 0.5

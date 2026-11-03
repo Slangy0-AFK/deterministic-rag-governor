@@ -31,6 +31,8 @@ def _metrics(cases: list[dict[str, Any]]) -> dict[str, Any]:
     precision = tp / (tp + fp) if (tp + fp) else 1.0
     recall = tp / (tp + fn) if (tp + fn) else 1.0
     f1 = (2 * precision * recall / (precision + recall)) if (precision + recall) else 0.0
+    negative_count = fp + tn
+    positive_count = fn + tp
     fails = [case["name"] for case in cases if case["actual"] != case["expected"]]
     return {
         "n": len(cases),
@@ -41,18 +43,23 @@ def _metrics(cases: list[dict[str, Any]]) -> dict[str, Any]:
         "precision": precision,
         "recall": recall,
         "f1": f1,
-        "false_positive_rate": fp / len(cases) if cases else 0.0,
-        "false_negative_rate": fn / len(cases) if cases else 0.0,
+        "false_positive_rate": fp / negative_count if negative_count else 0.0,
+        "false_negative_rate": fn / positive_count if positive_count else 0.0,
         "fails": fails,
         "cases": cases,
     }
 
 
 def _evaluate_block(block_name: str, cases: list[dict[str, Any]]) -> dict[str, Any]:
-    for case in cases:
-        case["block"] = block_name
-        case["passed"] = bool(case["actual"] == case["expected"])
-    return _metrics(cases)
+    evaluated_cases = [
+        {
+            **case,
+            "block": block_name,
+            "passed": bool(case["actual"] == case["expected"]),
+        }
+        for case in cases
+    ]
+    return _metrics(evaluated_cases)
 
 
 def build_report() -> dict[str, Any]:

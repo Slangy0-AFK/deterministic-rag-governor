@@ -29,63 +29,63 @@
         "name": "noise-short",
         "expected": false,
         "actual": false,
-        "block": "combined",
+        "block": "noise",
         "passed": true
       },
       {
         "name": "noise-signal",
         "expected": true,
         "actual": true,
-        "block": "combined",
+        "block": "noise",
         "passed": true
       },
       {
         "name": "noise-very-short",
         "expected": false,
         "actual": false,
-        "block": "combined",
+        "block": "noise",
         "passed": true
       },
       {
         "name": "noise-numeric-only",
         "expected": false,
         "actual": false,
-        "block": "combined",
+        "block": "noise",
         "passed": true
       },
       {
         "name": "noise-mixed",
         "expected": true,
         "actual": true,
-        "block": "combined",
+        "block": "noise",
         "passed": true
       },
       {
         "name": "noise-casefold",
         "expected": true,
         "actual": true,
-        "block": "combined",
+        "block": "noise",
         "passed": true
       },
       {
         "name": "noise-stopwordish",
         "expected": true,
         "actual": true,
-        "block": "combined",
+        "block": "noise",
         "passed": true
       },
       {
         "name": "noise-duplicate",
         "expected": false,
         "actual": false,
-        "block": "combined",
+        "block": "noise",
         "passed": true
       },
       {
         "name": "noise-long",
         "expected": true,
         "actual": true,
-        "block": "combined",
+        "block": "noise",
         "passed": true
       }
     ]
@@ -107,42 +107,42 @@
         "name": "loop-1",
         "expected": true,
         "actual": true,
-        "block": "combined",
+        "block": "loop",
         "passed": true
       },
       {
         "name": "loop-2",
         "expected": true,
         "actual": true,
-        "block": "combined",
+        "block": "loop",
         "passed": true
       },
       {
         "name": "loop-3",
         "expected": true,
         "actual": true,
-        "block": "combined",
+        "block": "loop",
         "passed": true
       },
       {
         "name": "loop-fourth",
         "expected": false,
         "actual": false,
-        "block": "combined",
+        "block": "loop",
         "passed": true
       },
       {
         "name": "loop-stale-reset",
         "expected": true,
         "actual": true,
-        "block": "combined",
+        "block": "loop",
         "passed": true
       },
       {
         "name": "loop-other-agent",
         "expected": true,
         "actual": true,
-        "block": "combined",
+        "block": "loop",
         "passed": true
       }
     ]
@@ -164,84 +164,84 @@
         "name": "quote-valid",
         "expected": true,
         "actual": true,
-        "block": "combined",
+        "block": "citation",
         "passed": true
       },
       {
         "name": "quote-invalid",
         "expected": false,
         "actual": false,
-        "block": "combined",
+        "block": "citation",
         "passed": true
       },
       {
         "name": "refusal-valid",
         "expected": true,
         "actual": true,
-        "block": "combined",
+        "block": "citation",
         "passed": true
       },
       {
         "name": "refusal-invalid",
         "expected": false,
         "actual": false,
-        "block": "combined",
+        "block": "citation",
         "passed": true
       },
       {
         "name": "prose-valid",
         "expected": true,
         "actual": true,
-        "block": "combined",
+        "block": "citation",
         "passed": true
       },
       {
         "name": "prose-invalid",
         "expected": false,
         "actual": false,
-        "block": "combined",
+        "block": "citation",
         "passed": true
       },
       {
         "name": "multiple-quotes-valid",
         "expected": true,
         "actual": true,
-        "block": "combined",
+        "block": "citation",
         "passed": true
       },
       {
         "name": "multiple-quotes-invalid",
         "expected": false,
         "actual": false,
-        "block": "combined",
+        "block": "citation",
         "passed": true
       },
       {
         "name": "cite_fabricated_number",
         "expected": false,
         "actual": false,
-        "block": "combined",
+        "block": "citation",
         "passed": true
       },
       {
         "name": "empty-source-fails",
         "expected": false,
         "actual": false,
-        "block": "combined",
+        "block": "citation",
         "passed": true
       },
       {
         "name": "short-quote-valid",
         "expected": true,
         "actual": true,
-        "block": "combined",
+        "block": "citation",
         "passed": true
       },
       {
         "name": "paraphrase-low-overlap",
         "expected": false,
         "actual": false,
-        "block": "combined",
+        "block": "citation",
         "passed": true
       }
     ]
