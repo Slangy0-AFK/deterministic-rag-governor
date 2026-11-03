@@ -3,6 +3,13 @@
 All notable changes to this project are documented here. This project follows
 Semantic Versioning.
 
+## [Unreleased]
+
+### Changed
+
+- Refreshed the project documentation to align with the current server surface,
+  health endpoints, metrics protections, and operational guidance.
+
 ## [0.1.0] - 2026-10-11
 
 ### Added

@@ -9,6 +9,14 @@ python -m pip install -r requirements.txt
 python -m pip install pytest bandit build
 ```
 
+For local service validation, start the stack and keep the operator key in a
+local `.env` file that is not committed:
+
+```sh
+printf 'GOVERNOR_OPERATOR_KEY=change-me\n' > .env
+docker compose up -d --build
+```
+
 Run the checks before submitting a change:
 
 ```sh
@@ -18,11 +26,15 @@ python -m build
 ```
 
 The live RAG integration test requires the Docker Compose stack and an Ollama
-model; it is opt-in with `RUN_LIVE_RAG=1`. Do not put API keys, operator keys,
+model; it is opt-in with `RUN_LIVE_RAG=1`. The API hook tests are safe to run
+without a live provider, while the golden set and live RAG checks exercise the
+deterministic request path and audit chain. Do not put API keys, operator keys,
 or production data in commits, test fixtures, or logs.
 
 ## Pull requests
 
 Keep changes focused, include tests for behavior changes, update user-facing
 documentation where needed, and describe operational impact and validation in
-the pull request.
+the pull request. When a change affects the HTTP surface, health checks, or
+release flow, update the relevant README and operational docs in the same
+change set.

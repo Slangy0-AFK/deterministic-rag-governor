@@ -30,6 +30,15 @@ log`
 Use this as a deterministic governance boundary inside a broader security,
 privacy, and adversarial-evaluation architecture.
 
+## Current project status
+
+This project is an initial-release deterministic control plane for agentic RAG
+workloads. The current implementation is centered on a server-side governance
+layer that evaluates request identity, noise level, loop cadence, exact and
+retrieval cache hits, pre-charged spend, and citation quality before a response
+is released. The live HTTP surface matches the runtime implementation in
+`governor.py`, and the documented maintenance flows below are the supported ones.
+
 ## How to run
 
 Set an operator key before starting the service. The Compose image is tagged
@@ -173,18 +182,30 @@ Other expected decisions include:
 
 ## Operations and observability
 
+The supported runtime endpoints are:
+
+- `POST /admin/agent` registers an agent and optional starting balance.
+- `POST /admin/refresh` clears the rate-limiter cycle after an operator action.
+- `POST /govern` applies a deterministic check to caller-supplied source chunks
+  and an answer.
+- `POST /rag/ingest` adds documents to the persistent Chroma collection.
+- `POST /rag/query` retrieves relevant chunks, generates a response, and runs it
+  through the same governance checks as `/govern`.
 - `GET /healthz` is a liveness check and returns `{"ok":true}`.
 - `GET /readyz` checks SQLite availability and audit-chain integrity; it
   returns HTTP 503 if the service is not ready.
 - `GET /health` remains available for the original chain-validity check.
-- Request logs are newline-delimited JSON. Set `LOG_LEVEL` to configure the
-  server log level.
-- Set `SENTRY_DSN` on the server to enable Sentry error reporting. The SDK
-  disables default PII collection; do not expose the DSN to browser clients.
-- Set `PROMETHEUS_BEARER_TOKEN` to enable authenticated `GET /metrics`.
-  Configure Prometheus with
-  [prometheus.yml.example](./prometheus/prometheus.yml.example) and place the
-  same token in the configured `credentials_file`.
+- `GET /metrics` is available only when `PROMETHEUS_BEARER_TOKEN` is configured
+  and the request includes the matching bearer token.
+
+Request logs are newline-delimited JSON. Set `LOG_LEVEL` to configure the
+server log level.
+
+Set `SENTRY_DSN` on the server to enable Sentry error reporting. The SDK
+disables default PII collection; do not expose the DSN to browser clients.
+Configure Prometheus with
+[prometheus.yml.example](./prometheus/prometheus.yml.example) and place the
+same token in the configured `credentials_file`.
 
 The guarded k6 script makes requests only to an HTTP(S) URL whose hostname
 contains a distinct `staging` label:

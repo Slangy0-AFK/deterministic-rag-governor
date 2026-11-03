@@ -2,7 +2,8 @@
 
 The service is deployed as a Docker image. Roll back by redeploying the
 previously deployed image tag; do not rebuild or redeploy the current source
-commit as a rollback.
+commit as a rollback. The rollback target is the last known-good release image,
+not the current Git checkout.
 
 1. Identify the last known-good image tag from the deployment record.
 2. Set the same image repository used by the deployment and select that tag:
@@ -25,6 +26,10 @@ commit as a rollback.
    curl --fail https://governor.example.com/healthz
    curl --fail https://governor.example.com/readyz
    ```
+
+5. Confirm that the persisted application state remains valid for the rolled-back
+   version. The SQLite database and Chroma persistence directory are not recreated
+   by a tag-only rollback, so they must be checked against the chosen release.
 
 The database and Chroma data are persistent deployment state. Before an
 upgrade, take backups and confirm the new release remains compatible with
