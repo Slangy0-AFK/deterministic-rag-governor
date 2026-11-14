@@ -56,11 +56,19 @@ startup the `ollama-models` service downloads `llama3.2` and
 `nomic-embed-text`; override `RAG_MODEL` or `RAG_EMBEDDING_MODEL` in `.env` to
 use different Ollama models.
 
-Run the deterministic golden set:
+Run the deterministic golden and adversarial evaluation:
 
 ```sh
-docker compose exec web python tests/golden_set.py --json report.json
+python tests/golden_set.py --json report.json
+pytest -q tests/test_governor_golden.py
 ```
+
+The runner writes a repeatable JSON report containing each expected decision,
+observed decision, criterion, and reviewer perspective. A case passes only when
+the observed decision exactly matches its expected decision; any mismatch makes
+the runner and focused pytest fail. The report includes the original 27 checks
+and 37 adversarial scenarios (63 checks, with loop sequences evaluated one event
+at a time). Citation, noise, and loop sections report their own metrics.
 
 Run the HTTP hook tests locally:
 
@@ -227,9 +235,14 @@ PyPI before creating a release tag.
 
 ## Baseline
 
-The golden set currently has 27 cases with zero false positives and zero false
-negatives. Its thresholds are 90% quote overlap, 35% prose overlap, and three
-requests per agent in 300 seconds. The evaluation set is small and written by
-one author, so adversarial evaluation is still required.
+The evaluation currently has 90 checks: 27 original baseline checks and 63
+adversarial checks from 37 independently drafted scenarios across citation,
+noise, and loop behavior. The adversarial scenarios were developed in separate
+review streams; each report entry's author field identifies its reviewer
+perspective, not an individual contributor. Expected pass/fail criteria are
+stored alongside each case. The baseline thresholds are 90% quote overlap, 35%
+prose overlap, and three requests per agent in a rolling 300-second window.
+These checks evaluate deterministic behavior, not factual entailment or
+instruction safety; citation overlap alone cannot establish either.
 
 License: MIT.

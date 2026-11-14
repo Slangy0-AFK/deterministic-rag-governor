@@ -25,6 +25,17 @@ bandit -r governor.py model_test_runner.py -ll
 python -m build
 ```
 
+The deterministic evaluation fixtures live in `tests/golden_set.py` and the
+independently drafted citation and gate scenarios live in
+`tests/adversarial_citation_cases.py` and `tests/adversarial_gate_cases.py`.
+Every adversarial case must include an expected decision and a criterion that
+explains it. Validate changes and refresh the checked-in report with:
+
+```sh
+python tests/golden_set.py --json report.json
+pytest -q tests/test_governor_golden.py
+```
+
 The live RAG integration test requires the Docker Compose stack and an Ollama
 model; it is opt-in with `RUN_LIVE_RAG=1`. The API hook tests are safe to run
 without a live provider, while the golden set and live RAG checks exercise the

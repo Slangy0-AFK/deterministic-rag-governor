@@ -22,6 +22,9 @@ PROSE_MIN_OVERLAP = 0.35
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from tests.adversarial_citation_cases import CASES as ADVERSARIAL_CITATION_CASES
+from tests.adversarial_gate_cases import CASES as ADVERSARIAL_GATE_CASES
+
 
 def _metrics(cases: list[dict[str, Any]]) -> dict[str, Any]:
     tp = sum(1 for case in cases if case["expected"] and case["actual"])
@@ -68,6 +71,9 @@ def build_report() -> dict[str, Any]:
 
         governor.DB_PATH = str(Path(directory) / "golden.db")
         governor.init_db()
+        adversarial_noise_cases: list[dict[str, Any]] = []
+        adversarial_loop_cases: list[dict[str, Any]] = []
+        adversarial_citation_cases: list[dict[str, Any]] = []
 
         source = "The control plane records every request in a hash chained audit log."
         source_quote = '"The control plane records every request in a hash chained audit log."'
@@ -106,15 +112,80 @@ def build_report() -> dict[str, Any]:
             {"name": "paraphrase-low-overlap", "expected": False, "actual": governor.citation_check("A kitchen gadget for making tea and bread.", [source])},
         ]
 
+        for case in ADVERSARIAL_GATE_CASES:
+            common = {
+                "author": case["author"],
+                "category": case["category"],
+                "criterion": case["criterion"],
+                "adversarial": True,
+            }
+            if case["gate"] == "noise":
+                adversarial_noise_cases.append(
+                    {
+                        **common,
+                        "name": case["name"],
+                        "expected": case["expected"],
+                        "actual": governor.noise_gate(case["input"]),
+                    }
+                )
+            elif case["gate"] == "loop":
+                expected_outcomes = case["expected"]
+                events = case["input"]
+                if len(events) != len(expected_outcomes):
+                    raise ValueError(f"{case['name']}: loop inputs and expected outcomes differ in length")
+                for index, event in enumerate(events):
+                    if isinstance(event, dict):
+                        agent_id = event["agent"]
+                        timestamp = event["timestamp"]
+                    else:
+                        agent_id = case["name"]
+                        timestamp = event
+                    adversarial_loop_cases.append(
+                        {
+                            **common,
+                            "name": f"{case['name']}-step-{index + 1}",
+                            "sequence": case["name"],
+                            "step": index + 1,
+                            "expected": expected_outcomes[index],
+                            "actual": governor.loop_gate(
+                                f"adversarial-{case['name']}-{agent_id}",
+                                timestamp,
+                            ),
+                        }
+                    )
+            else:
+                raise ValueError(f"{case['name']}: unknown adversarial gate {case['gate']!r}")
+
+        for case in ADVERSARIAL_CITATION_CASES:
+            adversarial_citation_cases.append(
+                {
+                    "name": case["name"],
+                    "author": case["author"],
+                    "category": case["category"],
+                    "criterion": case["criterion"],
+                    "adversarial": True,
+                    "expected": case["expected"],
+                    "actual": governor.citation_check(case["answer"], case["sources"]),
+                }
+            )
+
+        noise_cases.extend(adversarial_noise_cases)
+        loop_cases.extend(adversarial_loop_cases)
+        citation_cases.extend(adversarial_citation_cases)
         noise_result = _evaluate_block("noise", noise_cases)
         loop_result = _evaluate_block("loop", loop_cases)
         citation_result = _evaluate_block("citation", citation_cases)
+        adversarial_cases = (
+            adversarial_noise_cases
+            + adversarial_loop_cases
+            + adversarial_citation_cases
+        )
         combined_cases = noise_cases + loop_cases + citation_cases
         combined_result = _evaluate_block("combined", combined_cases)
 
         return {
             "config": {
-                "name": "governor-golden-set",
+                "name": "governor-adversarial-evaluation",
                 "thresholds": {
                     "noise_gate_min_words": NOISE_MIN_WORDS,
                     "noise_gate_min_chars": NOISE_MIN_CHARS,
@@ -124,11 +195,20 @@ def build_report() -> dict[str, Any]:
                     "quote_overlap": QUOTE_MIN_OVERLAP,
                     "prose_overlap": PROSE_MIN_OVERLAP,
                 },
+                "baseline_cases": 27,
+                "adversarial_scenarios": (
+                    len(ADVERSARIAL_GATE_CASES) + len(ADVERSARIAL_CITATION_CASES)
+                ),
+                "adversarial_checks": len(adversarial_cases),
+                "adversarial_author_perspectives": sorted(
+                    {case["author"] for case in adversarial_cases}
+                ),
                 "total_cases": len(combined_cases),
             },
             "noise": noise_result,
             "loop": loop_result,
             "citation": citation_result,
+            "adversarial": _evaluate_block("adversarial", adversarial_cases),
             "combined": combined_result,
         }
 
@@ -158,8 +238,8 @@ if __name__ == "__main__":
     if args.json:
         args.json.write_text(json.dumps(report, indent=2) + "\n")
 
-    print("GOVERNOR GOLDEN SET")
-    print("==================")
+    print("GOVERNOR ADVERSARIAL EVALUATION")
+    print("===============================")
     print("THRESHOLDS")
     print(f"  noise_min_words={NOISE_MIN_WORDS}")
     print(f"  noise_min_chars={NOISE_MIN_CHARS}")
@@ -172,6 +252,7 @@ if __name__ == "__main__":
     _print_section("NOISE GATE", report["noise"])
     _print_section("LOOP GATE", report["loop"])
     _print_section("CITATION CHECK", report["citation"])
+    _print_section("ADVERSARIAL SUMMARY", report["adversarial"])
     _print_section("SUMMARY", report["combined"])
 
     failed = report["combined"]["n"] - report["combined"]["tp"] - report["combined"]["tn"]
