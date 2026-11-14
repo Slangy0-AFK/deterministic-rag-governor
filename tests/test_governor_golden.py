@@ -11,13 +11,13 @@ def test_governor_golden_set() -> None:
     report = build_report()
 
     assert report["config"]["baseline_cases"] == 27
-    assert report["config"]["adversarial_scenarios"] == 37
-    assert report["config"]["adversarial_checks"] == 63
-    assert report["config"]["total_cases"] == 90
+    assert report["config"]["adversarial_scenarios"] == 41
+    assert report["config"]["adversarial_checks"] == 67
+    assert report["config"]["total_cases"] == 94
     assert len(report["config"]["adversarial_author_perspectives"]) >= 10
-    assert report["combined"]["n"] == 90
+    assert report["combined"]["n"] == 94
     assert report["combined"]["tp"] == 58
-    assert report["combined"]["tn"] == 32
+    assert report["combined"]["tn"] == 36
     assert report["combined"]["fp"] == 0
     assert report["combined"]["fn"] == 0
     assert report["combined"]["precision"] == 1.0
@@ -34,6 +34,8 @@ def test_governor_golden_set() -> None:
         for case in report["adversarial"]["cases"]
     )
     assert report["adversarial"]["fails"] == []
+    assert report["citation"]["false_positive_rate"] == 0
+    assert report["citation"]["false_negative_rate"] == 0
 
     report_path = Path(__file__).resolve().parents[1] / "report.json"
     report_path.write_text(json.dumps(report, indent=2) + "\n")

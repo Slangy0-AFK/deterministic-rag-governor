@@ -11,14 +11,15 @@
       "prose_overlap": 0.35
     },
     "baseline_cases": 27,
-    "adversarial_scenarios": 37,
-    "adversarial_checks": 63,
+    "adversarial_scenarios": 41,
+    "adversarial_checks": 67,
     "adversarial_author_perspectives": [
       "Adversarial-Text Reviewer",
       "Agent-isolation perspective",
       "Case-normalization perspective",
       "Character-threshold perspective",
       "Chunk-Boundary Reviewer",
+      "Citation-Context Reviewer",
       "Duplication perspective",
       "Empty-Record Reviewer",
       "Empty-token perspective",
@@ -33,8 +34,11 @@
       "Mixed-case perspective",
       "Multi-Claim Reviewer",
       "Near-threshold perspective",
+      "Numeric-Claim Reviewer",
+      "Numeric-Support Reviewer",
       "Numeric-input perspective",
       "Numerical-Integrity Reviewer",
+      "Polarity-Audit Reviewer",
       "Punctuation perspective",
       "Quotation-Audit Reviewer",
       "Refusal-Path Reviewer",
@@ -52,7 +56,7 @@
       "Typography Reviewer",
       "Whitespace-Edge Reviewer"
     ],
-    "total_cases": 90
+    "total_cases": 94
   },
   "noise": {
     "n": 22,
@@ -762,10 +766,10 @@
     ]
   },
   "citation": {
-    "n": 29,
+    "n": 33,
     "tp": 14,
     "fp": 0,
-    "tn": 15,
+    "tn": 19,
     "fn": 0,
     "precision": 1.0,
     "recall": 1.0,
@@ -892,13 +896,57 @@
         "passed": true
       },
       {
-        "name": "prose-fabricated-tail-can-pass",
+        "name": "prose-fabricated-tail-rejected",
         "author": "Fabrication-Stress Reviewer",
         "category": "fabricated detail",
-        "criterion": "The supported lead supplies enough 3-gram overlap that an unsupported numeric tail still passes.",
+        "criterion": "An unsupported second claim must fail even when the first claim overlaps the source.",
+        "adversarial": true,
+        "expected": false,
+        "actual": false,
+        "block": "citation",
+        "passed": true
+      },
+      {
+        "name": "prose-contradictory-negation",
+        "author": "Polarity-Audit Reviewer",
+        "category": "contradiction",
+        "criterion": "A claim that negates a supported source statement must not pass on shared word shingles.",
+        "adversarial": true,
+        "expected": false,
+        "actual": false,
+        "block": "citation",
+        "passed": true
+      },
+      {
+        "name": "prose-fabricated-number",
+        "author": "Numeric-Claim Reviewer",
+        "category": "unsupported number",
+        "criterion": "Changing a source number must fail even when all other wording overlaps.",
+        "adversarial": true,
+        "expected": false,
+        "actual": false,
+        "block": "citation",
+        "passed": true
+      },
+      {
+        "name": "supported-number",
+        "author": "Numeric-Support Reviewer",
+        "category": "supported number",
+        "criterion": "A numeric claim remains eligible when the same number is present in its supporting source.",
         "adversarial": true,
         "expected": true,
         "actual": true,
+        "block": "citation",
+        "passed": true
+      },
+      {
+        "name": "quoted-support-with-fabricated-tail",
+        "author": "Citation-Context Reviewer",
+        "category": "unsupported prose around quote",
+        "criterion": "A supported quotation cannot hide an unsupported prose claim outside the quote.",
+        "adversarial": true,
+        "expected": false,
+        "actual": false,
         "block": "citation",
         "passed": true
       },
@@ -1048,10 +1096,10 @@
     ]
   },
   "adversarial": {
-    "n": 63,
+    "n": 67,
     "tp": 43,
     "fp": 0,
-    "tn": 20,
+    "tn": 24,
     "fn": 0,
     "precision": 1.0,
     "recall": 1.0,
@@ -1666,13 +1714,57 @@
         "passed": true
       },
       {
-        "name": "prose-fabricated-tail-can-pass",
+        "name": "prose-fabricated-tail-rejected",
         "author": "Fabrication-Stress Reviewer",
         "category": "fabricated detail",
-        "criterion": "The supported lead supplies enough 3-gram overlap that an unsupported numeric tail still passes.",
+        "criterion": "An unsupported second claim must fail even when the first claim overlaps the source.",
+        "adversarial": true,
+        "expected": false,
+        "actual": false,
+        "block": "adversarial",
+        "passed": true
+      },
+      {
+        "name": "prose-contradictory-negation",
+        "author": "Polarity-Audit Reviewer",
+        "category": "contradiction",
+        "criterion": "A claim that negates a supported source statement must not pass on shared word shingles.",
+        "adversarial": true,
+        "expected": false,
+        "actual": false,
+        "block": "adversarial",
+        "passed": true
+      },
+      {
+        "name": "prose-fabricated-number",
+        "author": "Numeric-Claim Reviewer",
+        "category": "unsupported number",
+        "criterion": "Changing a source number must fail even when all other wording overlaps.",
+        "adversarial": true,
+        "expected": false,
+        "actual": false,
+        "block": "adversarial",
+        "passed": true
+      },
+      {
+        "name": "supported-number",
+        "author": "Numeric-Support Reviewer",
+        "category": "supported number",
+        "criterion": "A numeric claim remains eligible when the same number is present in its supporting source.",
         "adversarial": true,
         "expected": true,
         "actual": true,
+        "block": "adversarial",
+        "passed": true
+      },
+      {
+        "name": "quoted-support-with-fabricated-tail",
+        "author": "Citation-Context Reviewer",
+        "category": "unsupported prose around quote",
+        "criterion": "A supported quotation cannot hide an unsupported prose claim outside the quote.",
+        "adversarial": true,
+        "expected": false,
+        "actual": false,
         "block": "adversarial",
         "passed": true
       },
@@ -1822,10 +1914,10 @@
     ]
   },
   "combined": {
-    "n": 90,
+    "n": 94,
     "tp": 58,
     "fp": 0,
-    "tn": 32,
+    "tn": 36,
     "fn": 0,
     "precision": 1.0,
     "recall": 1.0,
@@ -2629,13 +2721,57 @@
         "passed": true
       },
       {
-        "name": "prose-fabricated-tail-can-pass",
+        "name": "prose-fabricated-tail-rejected",
         "author": "Fabrication-Stress Reviewer",
         "category": "fabricated detail",
-        "criterion": "The supported lead supplies enough 3-gram overlap that an unsupported numeric tail still passes.",
+        "criterion": "An unsupported second claim must fail even when the first claim overlaps the source.",
+        "adversarial": true,
+        "expected": false,
+        "actual": false,
+        "block": "combined",
+        "passed": true
+      },
+      {
+        "name": "prose-contradictory-negation",
+        "author": "Polarity-Audit Reviewer",
+        "category": "contradiction",
+        "criterion": "A claim that negates a supported source statement must not pass on shared word shingles.",
+        "adversarial": true,
+        "expected": false,
+        "actual": false,
+        "block": "combined",
+        "passed": true
+      },
+      {
+        "name": "prose-fabricated-number",
+        "author": "Numeric-Claim Reviewer",
+        "category": "unsupported number",
+        "criterion": "Changing a source number must fail even when all other wording overlaps.",
+        "adversarial": true,
+        "expected": false,
+        "actual": false,
+        "block": "combined",
+        "passed": true
+      },
+      {
+        "name": "supported-number",
+        "author": "Numeric-Support Reviewer",
+        "category": "supported number",
+        "criterion": "A numeric claim remains eligible when the same number is present in its supporting source.",
         "adversarial": true,
         "expected": true,
         "actual": true,
+        "block": "combined",
+        "passed": true
+      },
+      {
+        "name": "quoted-support-with-fabricated-tail",
+        "author": "Citation-Context Reviewer",
+        "category": "unsupported prose around quote",
+        "criterion": "A supported quotation cannot hide an unsupported prose claim outside the quote.",
+        "adversarial": true,
+        "expected": false,
+        "actual": false,
         "block": "combined",
         "passed": true
       },

@@ -9,6 +9,18 @@ Semantic Versioning.
 
 - Refreshed the project documentation to align with the current server surface,
   health endpoints, metrics protections, and operational guidance.
+- Versioned answer and retrieval cache entries against the current document
+  collection, and made generation failures refund prepaid budget.
+- Tightened citation screening for unsupported clauses, numbers, negation, and
+  prose surrounding quotations; the check remains a lexical heuristic rather
+  than a factual entailment proof.
+
+### Added
+
+- Operator-protected audit checkpoint export and verification endpoints for
+  externally retained chain heads.
+- Adversarial citation cases and a documented production storage adapter
+  contract, while keeping SQLite as the single-instance deployment backend.
 
 ## [0.1.0] - 2026-10-11
 

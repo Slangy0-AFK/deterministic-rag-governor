@@ -59,6 +59,19 @@ OPERATOR_KEY = os.getenv("GOVERNOR_OPERATOR_KEY", "")
 PROMETHEUS_BEARER_TOKEN = os.getenv("PROMETHEUS_BEARER_TOKEN", "")
 REFUSAL = "I cannot answer from the supplied sources."
 WORD_RE = re.compile(r"[A-Za-z0-9']+")
+NEGATION_RE = re.compile(
+    r"\b(?:not|never|no|none|neither|nor|without|cannot|can't|isn't|aren't|"
+    r"doesn't|don't|won't|wouldn't|fails?|failed)\b",
+    re.IGNORECASE,
+)
+NUMBER_RE = re.compile(
+    r"(?<!\w)(?:[$€£]\s*)?\d+(?:[.,]\d+)*(?:\s*%|\s+percent)?",
+    re.IGNORECASE,
+)
+CLAUSE_SPLIT_RE = re.compile(
+    r"[.!?;:\n]+|\b(?:and|but|however|whereas)\b",
+    re.IGNORECASE,
+)
 SENTRY_DSN = os.getenv("SENTRY_DSN", "")
 
 if SENTRY_DSN:
@@ -89,6 +102,7 @@ def init_db() -> None:
             );
             CREATE TABLE IF NOT EXISTS cache (
                 cache_key TEXT PRIMARY KEY, answer TEXT NOT NULL,
+                doc_version TEXT NOT NULL DEFAULT '',
                 created_at REAL NOT NULL
             );
             CREATE TABLE IF NOT EXISTS retr_cache (
@@ -113,6 +127,13 @@ def init_db() -> None:
                 VALUES (1, 0, 0, 0);
             """
         )
+        cache_columns = {
+            row["name"] for row in db.execute("PRAGMA table_info(cache)").fetchall()
+        }
+        if "doc_version" not in cache_columns:
+            db.execute(
+                "ALTER TABLE cache ADD COLUMN doc_version TEXT NOT NULL DEFAULT ''"
+            )
 
 
 def _ngrams(text: str, size: int) -> set[tuple[str, ...]]:
@@ -156,21 +177,46 @@ def loop_gate(agent_id: str, now: float | None = None) -> bool:
 
 
 def citation_check(answer: str, source_chunks: Iterable[str]) -> bool:
-    """Validate quoted answers at 90% 5-gram overlap, prose at 35% 3-gram."""
+    """Apply conservative lexical checks; this is not a factual entailment proof."""
     if answer.strip() == REFUSAL:
         return True
     chunks = [chunk for chunk in source_chunks if chunk]
     quotes = re.findall(r'["\u201c](.*?)["\u201d]', answer, flags=re.DOTALL)
-    if quotes:
-        return bool(chunks) and all(
-            max((_overlap(quote, chunk, 5) for chunk in chunks), default=0.0) >= 0.90
-            for quote in quotes
-        )
-    return bool(chunks) and max((_overlap(answer, chunk, 3) for chunk in chunks), default=0.0) >= 0.35
+    if not chunks:
+        return False
+    if quotes and not all(
+        max((_overlap(quote, chunk, 5) for chunk in chunks), default=0.0) >= 0.90
+        for quote in quotes
+    ):
+        return False
+
+    prose = re.sub(r'["\u201c].*?["\u201d]', " ", answer, flags=re.DOTALL)
+    claims = [claim.strip() for claim in CLAUSE_SPLIT_RE.split(prose) if claim.strip()]
+    source_claims = [
+        claim.strip()
+        for chunk in chunks
+        for claim in CLAUSE_SPLIT_RE.split(chunk)
+        if claim.strip()
+    ]
+    for claim in claims:
+        claim_numbers = set(NUMBER_RE.findall(claim))
+        claim_is_negated = bool(NEGATION_RE.search(claim))
+        supported = False
+        for source in source_claims:
+            if bool(NEGATION_RE.search(source)) != claim_is_negated:
+                continue
+            if not claim_numbers.issubset(NUMBER_RE.findall(source)):
+                continue
+            if _overlap(claim, source, 3) >= 0.35:
+                supported = True
+                break
+        if not supported:
+            return False
+    return bool(quotes or claims)
 
 
 def hash_collection_contents(collection: Any) -> str:
-    """Hash Chroma contents and IDs, so a document rename changes no version."""
+    """Hash document IDs, text, and metadata into a collection version."""
     data = collection.get(include=["documents", "metadatas"])
     rows = []
     for index, document in enumerate(data.get("documents") or []):
@@ -198,6 +244,10 @@ def _vector_store() -> Any:
 def _rag_retrieve(query: str, top_k: int = RAG_TOP_K) -> list[str]:
     documents = _vector_store().similarity_search(query, k=top_k)
     return [document.page_content for document in documents]
+
+
+def _rag_document_version() -> str:
+    return hash_collection_contents(_vector_store()._collection)
 
 
 def _rag_generate(query: str, source_chunks: list[str]) -> str:
@@ -243,7 +293,14 @@ def _cycle() -> None:
             db.execute("UPDATE cycle SET restricted = 1 WHERE id = 1")
 
 
-def govern(agent_id: str, query: str, retrieve: Callable[[str], list[str]], generate: Callable[[str, list[str]], str], request_id: str | None = None) -> dict[str, Any]:
+def govern(
+    agent_id: str,
+    query: str,
+    retrieve: Callable[[str], list[str]],
+    generate: Callable[[str, list[str]], str],
+    request_id: str | None = None,
+    document_version: Callable[[], str] | None = None,
+) -> dict[str, Any]:
     """Run the complete deterministic path around caller-supplied RAG functions."""
     request_id = request_id or hashlib.sha256(f"{agent_id}:{query}".encode()).hexdigest()[:16]
     with _connect() as db:
@@ -257,36 +314,73 @@ def govern(agent_id: str, query: str, retrieve: Callable[[str], list[str]], gene
     elif not loop_gate(agent_id):
         decision = {"released": False, "reason": "loop_gate"}
     else:
-        exact_key = hashlib.sha256(query.strip().lower().encode()).hexdigest()
+        retrieval_key = hashlib.sha256(query.strip().lower().encode()).hexdigest()
+        chunks = None
+        if document_version is None:
+            chunks = retrieve(query)
+            doc_version = hashlib.sha256(
+                json.dumps(chunks, sort_keys=True, separators=(",", ":")).encode()
+            ).hexdigest()
+        else:
+            doc_version = document_version()
         with _connect() as db:
-            cached = db.execute("SELECT answer FROM cache WHERE cache_key = ?", (exact_key,)).fetchone()
+            cached = db.execute(
+                "SELECT answer FROM cache WHERE cache_key = ? AND doc_version = ?",
+                (retrieval_key, doc_version),
+            ).fetchone()
         if cached:
             decision = {"released": True, "answer": cached[0], "source": "exact_cache"}
         else:
-            retrieval_key = hashlib.sha256(query.strip().lower().encode()).hexdigest()
             with _connect() as db:
-                retrieval = db.execute("SELECT chunks FROM retr_cache WHERE cache_key = ?", (retrieval_key,)).fetchone()
+                retrieval = db.execute(
+                    "SELECT chunks FROM retr_cache WHERE cache_key = ? AND doc_version = ?",
+                    (retrieval_key, doc_version),
+                ).fetchone()
             if retrieval:
                 chunks = json.loads(retrieval[0])
             else:
-                chunks = retrieve(query)
-                doc_version = hashlib.sha256(json.dumps(chunks, sort_keys=True).encode()).hexdigest()
+                if chunks is None:
+                    chunks = retrieve(query)
                 with _connect() as db:
-                    db.execute("INSERT OR REPLACE INTO retr_cache(cache_key, chunks, doc_version, created_at) VALUES (?, ?, ?, ?)", (retrieval_key, json.dumps(chunks), doc_version, time.time()))
+                    db.execute(
+                        "INSERT OR REPLACE INTO retr_cache(cache_key, chunks, doc_version, created_at) VALUES (?, ?, ?, ?)",
+                        (retrieval_key, json.dumps(chunks), doc_version, time.time()),
+                    )
             with _connect() as db:
-                agent = db.execute("SELECT balance FROM agents WHERE agent_id = ?", (agent_id,)).fetchone()
-                if not agent or agent["balance"] < 1:
-                    decision = {"released": False, "reason": "precharged_spend"}
-                    _log(request_id, agent_id, "hold", decision)
-                    _cycle()
-                    return decision
-                db.execute("UPDATE agents SET balance = balance - 1 WHERE agent_id = ?", (agent_id,))
-            answer = generate(query, chunks)
+                charged = db.execute(
+                    "UPDATE agents SET balance = balance - 1 "
+                    "WHERE agent_id = ? AND balance >= 1",
+                    (agent_id,),
+                )
+            if charged.rowcount != 1:
+                decision = {"released": False, "reason": "precharged_spend"}
+                _log(request_id, agent_id, "hold", decision)
+                _cycle()
+                return decision
+            try:
+                answer = generate(query, chunks)
+            except Exception:
+                with _connect() as db:
+                    db.execute(
+                        "UPDATE agents SET balance = balance + 1 WHERE agent_id = ?",
+                        (agent_id,),
+                    )
+                decision = {
+                    "released": False,
+                    "reason": "generation_failed",
+                    "budget": "refunded",
+                }
+                _log(request_id, agent_id, "generation_failed", decision)
+                _cycle()
+                raise
             released = citation_check(answer, chunks)
             decision = {"released": released, "answer": answer, "reason": "citation_check" if not released else "rag"}
             if released:
                 with _connect() as db:
-                    db.execute("INSERT OR REPLACE INTO cache(cache_key, answer, created_at) VALUES (?, ?, ?)", (exact_key, answer, time.time()))
+                    db.execute(
+                        "INSERT OR REPLACE INTO cache(cache_key, answer, doc_version, created_at) VALUES (?, ?, ?, ?)",
+                        (retrieval_key, answer, doc_version, time.time()),
+                    )
     _log(request_id, agent_id, "release" if decision["released"] else "hold", decision)
     _cycle()
     return decision
@@ -314,6 +408,11 @@ class RagRequest(BaseModel):
     query: str
     top_k: int = RAG_TOP_K
     request_id: str | None = None
+
+
+class AuditCheckpointRequest(BaseModel):
+    entry_count: int
+    head_hash: str
 
 
 class StructuredRequestLoggingMiddleware(BaseHTTPMiddleware):
@@ -372,6 +471,59 @@ def refresh(x_operator_key: str | None = Header(default=None)) -> dict[str, str]
     return {"status": "refreshed"}
 
 
+@app.get("/admin/audit/checkpoint")
+def audit_checkpoint(x_operator_key: str | None = Header(default=None)) -> dict[str, Any]:
+    """Return a chain head for an operator to persist in an external system."""
+    _operator_required(x_operator_key)
+    if not verify_chain():
+        raise HTTPException(status_code=503, detail="audit chain is invalid")
+    with _connect() as db:
+        entry_count = db.execute("SELECT COUNT(*) FROM log").fetchone()[0]
+        latest = db.execute(
+            "SELECT entry_hash, created_at FROM log ORDER BY id DESC LIMIT 1"
+        ).fetchone()
+    return {
+        "format_version": 1,
+        "entry_count": entry_count,
+        "head_hash": latest["entry_hash"] if latest else "",
+        "created_at": latest["created_at"] if latest else None,
+    }
+
+
+@app.post("/admin/audit/checkpoint/verify")
+def verify_audit_checkpoint(
+    checkpoint: AuditCheckpointRequest,
+    x_operator_key: str | None = Header(default=None),
+) -> dict[str, Any]:
+    """Compare a previously exported chain head with the retained local log."""
+    _operator_required(x_operator_key)
+    if checkpoint.entry_count < 0:
+        raise HTTPException(status_code=422, detail="entry_count must be non-negative")
+    with _connect() as db:
+        current_count = db.execute("SELECT COUNT(*) FROM log").fetchone()[0]
+        if checkpoint.entry_count == 0:
+            anchored_hash = ""
+        elif current_count < checkpoint.entry_count:
+            anchored_hash = None
+        else:
+            row = db.execute(
+                "SELECT entry_hash FROM log ORDER BY id LIMIT 1 OFFSET ?",
+                (checkpoint.entry_count - 1,),
+            ).fetchone()
+            anchored_hash = row["entry_hash"] if row else None
+    valid = verify_chain() and anchored_hash is not None
+    if valid:
+        valid = (
+            checkpoint.head_hash.isascii()
+            and hmac.compare_digest(anchored_hash, checkpoint.head_hash)
+        )
+    return {
+        "valid": valid,
+        "entry_count": checkpoint.entry_count,
+        "current_entry_count": current_count,
+    }
+
+
 @app.post("/govern")
 def govern_request(request: GovernRequest) -> dict[str, Any]:
     """Universal adapter for agents and model providers to test governance."""
@@ -410,6 +562,7 @@ def rag_query(request: RagRequest) -> dict[str, Any]:
         retrieve=lambda query: _rag_retrieve(query, request.top_k),
         generate=_rag_generate,
         request_id=request.request_id,
+        document_version=_rag_document_version,
     )
 
 

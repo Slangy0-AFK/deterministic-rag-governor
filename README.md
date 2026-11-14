@@ -23,8 +23,8 @@ log`
 	model-attesting.
 - The current HTTP hook receives the model output after generation, so it does
 	not prevent sensitive data exposure or wasted model inference beforehand.
-- Citation overlap is not the same as factual correctness. A model can quote a
-	source accurately and still misinterpret it.
+- Citation checks are lexical heuristics, not proof of factual entailment. A
+	model can quote a source accurately and still misinterpret it.
 - Caller-supplied model and agent identifiers are not cryptographic attestation.
 
 Use this as a deterministic governance boundary inside a broader security,
@@ -67,8 +67,10 @@ The runner writes a repeatable JSON report containing each expected decision,
 observed decision, criterion, and reviewer perspective. A case passes only when
 the observed decision exactly matches its expected decision; any mismatch makes
 the runner and focused pytest fail. The report includes the original 27 checks
-and 37 adversarial scenarios (63 checks, with loop sequences evaluated one event
-at a time). Citation, noise, and loop sections report their own metrics.
+and 41 adversarial scenarios (67 checks, with loop sequences evaluated one event
+at a time). Citation, noise, and loop sections report false-positive and
+false-negative rates against the labeled cases. These rates describe this
+hand-authored evaluation set, not a population-wide accuracy guarantee.
 
 Run the HTTP hook tests locally:
 
@@ -156,6 +158,11 @@ opt-in live integration test requires the stack to be running:
 RUN_LIVE_RAG=1 python -m unittest tests.test_live_rag -v
 ```
 
+The RAG path hashes the current Chroma document IDs, text, and metadata before
+consulting either answer or retrieval caches. A collection change therefore
+invalidates cached answers and retrieval results on the next query. The generic
+`/govern` hook derives its cache version from the submitted source chunks.
+
 ## Expected results
 
 For the valid example above, the response is similar to:
@@ -186,7 +193,11 @@ Other expected decisions include:
 | Query has too little signal | `released: false`, `reason: noise_gate` |
 | Fourth request in 300 seconds | `released: false`, `reason: loop_gate` |
 | Agent balance is below one unit | `released: false`, `reason: precharged_spend` |
+| Generation raises an exception after precharge | The unit is refunded, the failure is audit-logged, and the error propagates |
 | Audit chain is valid | `GET /health` returns `chain_valid: true` |
+
+A completed generation consumes its unit even when citation checks hold the
+answer. Only a generation exception refunds the precharge.
 
 ## Operations and observability
 
@@ -194,6 +205,12 @@ The supported runtime endpoints are:
 
 - `POST /admin/agent` registers an agent and optional starting balance.
 - `POST /admin/refresh` clears the rate-limiter cycle after an operator action.
+- `GET /admin/audit/checkpoint` exports the current chain head. Protect the
+  endpoint with the operator key, and persist the response in an external
+  append-only or immutable store on a regular schedule.
+- `POST /admin/audit/checkpoint/verify` compares an externally retained
+  `entry_count` and `head_hash` with the local audit log. A match confirms the
+  retained prefix; it does not replace external checkpoint storage.
 - `POST /govern` applies a deterministic check to caller-supplied source chunks
   and an answer.
 - `POST /rag/ingest` adds documents to the persistent Chroma collection.
@@ -205,6 +222,12 @@ The supported runtime endpoints are:
 - `GET /health` remains available for the original chain-validity check.
 - `GET /metrics` is available only when `PROMETHEUS_BEARER_TOKEN` is configured
   and the request includes the matching bearer token.
+
+SQLite is the supported small-deployment backend. Run one governor instance
+against its durable local database; do not share the SQLite file across hosts
+or treat WAL mode as multi-node coordination. See
+[the storage adapter design](./docs/storage-adapter.md) for the production
+backend contract and migration prerequisites.
 
 Request logs are newline-delimited JSON. Set `LOG_LEVEL` to configure the
 server log level.

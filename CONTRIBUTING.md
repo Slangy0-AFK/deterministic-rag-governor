@@ -26,10 +26,12 @@ python -m build
 ```
 
 The deterministic evaluation fixtures live in `tests/golden_set.py` and the
-independently drafted citation and gate scenarios live in
+author-attributed citation and gate scenarios live in
 `tests/adversarial_citation_cases.py` and `tests/adversarial_gate_cases.py`.
 Every adversarial case must include an expected decision and a criterion that
-explains it. Validate changes and refresh the checked-in report with:
+explains it. The generated report records false-positive and false-negative
+rates against these labeled cases; do not present those test-set metrics as
+production accuracy estimates. Validate changes and refresh the checked-in report with:
 
 ```sh
 python tests/golden_set.py --json report.json
