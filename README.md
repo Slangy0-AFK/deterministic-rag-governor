@@ -75,3 +75,5 @@ Provides retrieval, source-alignment checks, cache handling, usage accounting, a
 **Connection contract:** A Python or authenticated HTTP adapter submits the query and source context and returns retrieved evidence, decision status, and audit reference.
 
 The central integration guide and module inventory are maintained in the [AI Reliability & Operations Framework](https://github.com/Slangy0-AFK/AI-Reliability-Operations-Framework). Each repository retains its own source, version history, and release process.
+
+**Runtime handoff:** The coordinator calls the governor with the request, retrieved source context, and trace ID. The adapter returns the release or hold decision, evidence references, and audit record reference.
