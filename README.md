@@ -65,3 +65,13 @@ A request passes identity, query, and rate checks, then uses a matching cached r
 ## License
 
 MIT.
+
+## Integration with the AI Reliability & Operations Framework
+
+**System role:** Evidence retrieval and grounding.
+
+Provides retrieval, source-alignment checks, cache handling, usage accounting, and auditable release or hold decisions.
+
+**Connection contract:** A Python or authenticated HTTP adapter submits the query and source context and returns retrieved evidence, decision status, and audit reference.
+
+The central integration guide and module inventory are maintained in the [AI Reliability & Operations Framework](https://github.com/Slangy0-AFK/AI-Reliability-Operations-Framework). Each repository retains its own source, version history, and release process.
