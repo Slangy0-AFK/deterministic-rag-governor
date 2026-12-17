@@ -1,5 +1,7 @@
 # Deterministic RAG Governor
 
+Deterministic RAG Governor fixes unchecked AI search answers: it controls retrieval, checks answers against sources, reuses cached results, and records an audit trail before a response is released.
+
 Deterministic RAG Governor is a lightweight request-governance layer for AI agents that use document retrieval and answer generation. It evaluates agent identity, request quality, repetition, budget, source alignment, cache eligibility, and audit requirements before releasing a response.
 
 ## Core capabilities
